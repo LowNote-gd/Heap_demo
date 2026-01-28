@@ -1,103 +1,112 @@
 /* alloc.c */
 #include "alloc.h"
 
-extern heap *memspace;
+extern char memory_space[];     // start of heap
+extern size_t heap_size;        // total heap size
 
-header *findblock_(header *hdr, word allocation, word n) {
-    if ((n + allocation) > (Maxwords - 2))
-        reterr(ErrNoMem);
+Header* heap_block = NULL;      //placeholder for heap
+//Header* sentinel_block = NULL;  //placeholder for sentinel block
 
-    bool ok = (!(hdr->w)) ? true :
-        (!(hdr->allocated) && (hdr->w >= allocation)) ? true :
-        false;
+Header* get_sentinel()
+{
+    Header* curr = heap_block;
+    while (curr->size != 0)
+    {
+        curr = next_block(curr);
+    }
+    return curr;
+}
 
-    if (ok)
-        return hdr;
-    else {
-        void *mem = $v hdr + (hdr->w * 4) + 4;
-        header *hdr_ = $h mem;
-        word n_ = n + hdr->w;
+void heap_init(void* heap, size_t heap_size)
+{
+    heap_block = (Header*)heap;
+    size_t usable_size = align(heap_size - HEADER_SIZE);
+    set_header(heap_block, usable_size, 0);
+    printf("[Heap Block Address: %p]\n", (void*)heap_block);
+    printf("[Heap Size: %lu]\n[Heap Allocation: %d]\n", heap_block->size, heap_block->allocated);
 
-        return findblock_(hdr_, allocation, n_);
+    Header* sentinel_block = get_sentinel();
+    set_header(sentinel_block, 0, 1);
+    printf("\n[Sentinel Block Address: %p]\n", (void*)sentinel_block);
+    printf("[Sentinel Size: %lu]\n[Sentinel Allocation: %d]\n", sentinel_block->size, sentinel_block->allocated);
+}
+
+Header* find_block(size_t size_required)
+{
+    if (heap_block == NULL)
+    {
+        return NULL; //ERROR MESSAGE NO HEAP START
     }
 
-    reterr(ErrUnknown);
+    Header* curr = heap_block;
+    while (curr->size != 0)
+    {
+        if (curr->size >= size_required && curr->allocated == 0)
+        {
+            printf("\n[Free Block Address: %p]\n", (void*)curr);
+            printf("[Size: %lu]\n[Alloc: %d]\n", curr->size, curr->allocated);
+
+            return curr;
+        }
+        curr = next_block(curr);
+    }
+    return get_sentinel(); //REACHED SENTINEL BLOCK
 }
 
-void *mkalloc(word words, header *hdr) {
-    //take the address of the header and memspace we can calculate the
-    void *bytesin = ($v (($v hdr) - memspace));
-    word wordsin = (((word) bytesin) / 4) + 1;
+void split_block(Header* block, size_t required)
+{
+    Header* test = get_sentinel();
+    size_t block_size = get_size(block);
 
-    if (words > (Maxwords - wordsin)) {reterr(ErrNoMem);}
+    Header* new_block = (Header*)((char*)block + required);
+    set_header(new_block, block_size - required, 0);
+    printf("\n[New Block Address: %p]\n", (void*)new_block);
+    printf("[SIZE: %lu]\n[ALLOCATION: %d]\n", new_block->size, new_block->allocated);
 
-    hdr->w = words;
-    hdr->allocated = true;
-    void *ret = ($v hdr) + 4;
-    return ret;
+    printf("\n[Sentinel Block Address: %p]\n", (void*)test);
+    printf("[Sentinel Size: %lu]\n[Sentinel Allocation: %d]\n", test->size, test->allocated);
+
+
+    set_header(block, required, 1);
+    printf("\n[Block Address: %p]\n", (void*)block);
+    printf("[Size: %lu]\n[Allocation: %d]\n", block->size, block->allocated);
+
+    printf("\n[Sentinel Block Address: %p]\n", (void*)test);
+    printf("[Sentinel Size: %lu]\n[Sentinel Allocation: %d]\n", test->size, test->allocated);
+
 }
 
-void *alloc(uint32_t bytes) {
-    //If bytes is a multiple of 4 then take bytes/4 else bytes/4 + 1 Ex. (7/4)->1+1->allocate 2
-    word words = (!(bytes % 4)) ? (bytes / 4) : (bytes / 4) + 1;
+void* alloc(size_t payload)
+{
+    size_t required = align(payload + HEADER_SIZE);
+    Header* free_block = find_block(required);
 
-    header *hdr = findblock(words);
-    if (!hdr)
-        return $v 0;
-
-    if (words > Maxwords) {reterr(ErrNoMem);}
-
-    void *mem = mkalloc(words, hdr);
-    if (!mem)
-        return $v 0;
-
-    return mem;
-}
-
-void show_(header *hdr) {
-    header *p;
-    void *mem;
-    int32 n;
-
-    for (n = 1, p = hdr; p->w; mem = $v p + ((p->w + 1) * 4), p = mem, n++)
-        printf("Alloc %d = %d %s words\n",
-            n, p->w, (p->allocated) ? "allocated" : "free");
-
-    return;
+    if (free_block == get_sentinel())
+    {
+        printf("NO MORE MEMORY\n");
+        return (void*) 0;
+    }
+    if ((free_block->size - required) >= MIN_BLOCK_SIZE)
+    {
+        printf("We can split the block\n");
+        split_block(free_block, required);
+    } else
+    {
+        set_header(free_block, required, 1);
+    }
+    return (void*)((char*)free_block + HEADER_SIZE);
 }
 
 int main(int argc, char *argv[]) {
 
-    int8 *p;
-    int8 *p2;
-    int8 *p3;
+    void* fake_heap = (void*)memory_space;
+    heap_init(fake_heap, heap_size);
+    Header* alloc_one = alloc(9);
+    Header* info = (Header*)((char*)alloc_one - HEADER_SIZE);
 
-    uintptr_t memes = (uintptr_t) memspace;
-    printf("Memspace: 0x%" PRIxPTR "\n", memes);
+    printf("\n[ALLOC ONE ADDRESS: %p]\n", (void*)alloc_one - HEADER_SIZE);
+    printf("[ALLOC ONE SIZE: %lu]\n[ALLOCATION: %d]\n", info->size, info->allocated);
 
-    p = alloc(7);
-    //uintptr_t adder = (uintptr_t)p;
-    //printf("Allocated: 0x%" PRIxPTR "\n", adder);
-
-    p2 = alloc(2000);
-    //uintptr_t p2_addr = (uintptr_t) p2;
-    //printf("Allocated 2: 0x%" PRIxPTR "\n", p2_addr);
-
-    p3 = alloc(1);
-    //uintptr_t p3_addr = (uintptr_t) p3;
-    //printf("Allocated 3: 0x%" PRIxPTR "\n", p3_addr);
-
-    show();
-
-    //header *q = findblock(500);
-    //if (!q) {
-    //    printf("error %d\n", errno);
-    //    return -1;
-    //}
-
-    //uintptr_t addr = (uintptr_t) q;
-
-    //printf("Block: 0x%" PRIxPTR "\n", addr);
 
     return 0;
 }

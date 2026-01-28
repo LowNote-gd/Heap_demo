@@ -1,58 +1,52 @@
 /* alloc.h */
 #pragma once
-#define _GNU_SOURCE
+
 #include <stdio.h>
-#include <stdint.h>
-#include <inttypes.h>
-#include <unistd.h>
-#include <stdlib.h>
-#include <string.h>
 #include <stdbool.h>
-#include <assert.h>
-#include <errno.h>
 
+#define ALIGNMENT 8
+#define HEADER_SIZE 8
+#define MIN_BLOCK_SIZE 16
 
-#define packed __attribute__((__packed__))
-#define unused __attribute__((__unused__))
-#define Maxwords ((1024*1024*1024/8) - 1)
+//Heap Block Structure
+struct header {
+    size_t size;
+    bool allocated;
+}typedef Header;
 
-#define ErrNoMem    1
-#define ErrUnknown  2
+//Gets size of Heap Block
+static inline size_t get_size(Header* h)
+{
+    return h->size;
+}
 
-typedef uint8_t int8;
-typedef uint16_t int16;
-typedef uint32_t int32;
-typedef uint64_t int64;
-//typedef unsigned _BitInt(128) int128;
-typedef void heap;
-typedef size_t word;
+//Check if Heap Block is allocated
+static inline bool is_allocated(Header* h)
+{
+    return h->allocated;
+}
 
-struct packed s_header {
-    word w: 30;
-    bool allocated: 1;
-    bool unused reserved: 1;
-};
-typedef struct packed s_header header;
+//Set the Heap Block Values of size and allocation
+static inline void set_header(Header* h, size_t size, bool allocated)
+{
+    h->size = size;
+    h->allocated = allocated;
+}
 
-#define $1 (int8 *)
-#define $2 (int16)
-#define $4 (int32)
-#define $8 (int64)
-#define $16 (int128)
-#define $c (char *)
-#define $i (int)
-#define $v (void *)
-#define $h (header *)
+//Aligns Heap Block 8 bytes     block_size = align(payload + header_size)
+static inline size_t align(size_t size)
+{
+    return (size + (ALIGNMENT - 1)) & ~(ALIGNMENT - 1);
+}
 
-#define reterr(x) do { \
-    errno = (x); \
-    return $v 0; \
-} while (false)
-#define findblock(x) findblock_($h memspace, (x), 0)
-#define show() show_($h memspace)
+//Gives the next Heap Block
+static inline Header* next_block(Header* h)
+{
+    return (Header*)((char*)h + h->size);
+}
 
-void show_(header*);
-header *findblock_(header*, word, word);
-void *mkalloc(word, header*);
-void *alloc(uint32_t);
+void* alloc(size_t payload);
+Header* find_block(size_t size_required);
+void heap_init(void* heap, size_t heap_size);
+void split_block(Header* block, size_t size_required);
 int main(int, char**);

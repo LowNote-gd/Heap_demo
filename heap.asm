@@ -1,14 +1,17 @@
 bits 64
-global memspace
-%define Heapsize (1024*1024*1024/8)
+global memory_space     ; export heap address to C
+global heap_size        ; export heap size to C
+%define HEAP_BYTES 1024 ; full heap size
 
-Section .data alloc noexec write progbits
-    memspace:
-        dq _memspace
-
-Section .heap alloc noexec write nobits
+Section .bss
     _memspace:
-        heapsize equ Heapsize
-        resq heapsize
+        resb HEAP_BYTES ; reserves HEAP_BYTES bytes
+
+Section .data
+    memory_space:
+        dq _memspace    ; pointer to start of heap
+
+    heap_size:
+        dq HEAP_BYTES   ; store the heap size
 
 Section .note.GNU-stack noalloc
