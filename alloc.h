@@ -22,24 +22,14 @@ static inline void show_header(Header* block)
 {
     printf("\n[Block Address: %p]\n", (void*)block);
     printf("[Size: %lu]\n[Allocation: %lu]\n", GET_SIZE(block), IS_ALLOCATED(block));
-}
-static inline void show_alloc(void* alloc_block)
-{
-    if (alloc_block != NULL)
-    {
-        Header* info = (Header*)((char*) alloc_block - HEADER_SIZE);
-        printf("\n[Alloc Address: %p]\n", (void*)info);
-        printf("[Size: %lu]\n[Allocation: %lu]\n", GET_SIZE(info), IS_ALLOCATED(info));
-    } else
-    {
-        printf("Alloc Failed OUT OF MEMORY\n");
-    }
+    printf("[Prev Address: %p]\n", (void*) block->prev);
 }
 
 //Set the Heap Block Values of size and allocation
-static inline void set_header(Header* block, size_t size)
+static inline void set_header(Header* block, size_t size, Header* prev)
 {
-    block->size_and_flag = size | ALLOC_BIT;
+    block->size_and_flag = size;
+    block->prev = prev;
 }
 
 //Aligns Heap Block 8 bytes     block_size = align(payload + header_size)
@@ -52,6 +42,11 @@ static inline size_t align(size_t size)
 static inline Header* next_block(Header* block)
 {
     return (Header*)((char*)block + GET_SIZE(block));
+}
+
+static inline Header* prev_block(Header* block)
+{
+    return (Header*)((char*)block - GET_SIZE(block));
 }
 
 void* alloc(size_t payload);

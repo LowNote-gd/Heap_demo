@@ -10,13 +10,34 @@ void heap_init(void* heap, size_t size)
 {
     printf("HEAP INIT:\n");
     heap_block = (Header*)heap;                         // assign global heap_block to the start of the heap
-    size_t size_of_heap = align(size - HEADER_SIZE);    // aligning the space but taking account for sentinel header
-    set_header(heap_block, size_of_heap, 0);    // set header
+    size_t size_of_heap = size - HEADER_SIZE;    // aligning the space but taking account for sentinel header
+    set_header(heap_block, size_of_heap, NULL);       // set header
     show_header(heap_block);
 
-    Header* sentinel_block = next_block(heap_block);            // create sentinel/terminal block
-    set_header(sentinel_block, 0, 1);       // set conditions of sentinel block
+    Header* sentinel_block = next_block(heap_block); // create sentinel/terminal block
+    size_t sentinel_size = 0 | ALLOC_BIT;
+    set_header(sentinel_block, sentinel_size, NULL);       // set conditions of sentinel block
     show_header(sentinel_block);
+}
+
+void show_heap()
+{
+    printf("\n========== HEAP DUMP ==========\n");
+    Header* curr = heap_block;
+    while (GET_SIZE(curr) != 0)
+    {
+        printf("\n[Alloc Address: %p]\n", (void*)curr);
+        printf("[Size: %lu]\n[Allocation: %lu]\n", GET_SIZE(curr), IS_ALLOCATED(curr));
+        printf("[Prev Address: %p]\n", (void*) curr->prev);
+
+        curr = next_block(curr);
+    }
+    printf("\n[Sentinel Address: %p]\n", (void*)curr);
+    printf("[Size: %lu]\n[Allocation: %lu]\n", GET_SIZE(curr), IS_ALLOCATED(curr));
+    printf("[Prev Address: %p]\n", (void*) curr->prev);
+
+    printf("================================\n\n");
+
 }
 
 Header* find_block(size_t required_size)
@@ -28,9 +49,9 @@ Header* find_block(size_t required_size)
     }
 
     Header* curr = heap_block;      // curr is start of heap
-    while (curr->size != 0)         // traverse heap until we hit sentinel block
+    while (GET_SIZE(curr) != 0)         // traverse heap until we hit sentinel block
     {
-        if (curr->size >= required_size && curr->allocated == 0)    // check if block has enough space and is not allocated
+        if (GET_SIZE(curr) >= required_size && IS_ALLOCATED(curr) == 0)    // check if block has enough space and is not allocated
         {
             show_header(curr);
 
@@ -44,14 +65,14 @@ Header* find_block(size_t required_size)
 void split_block(Header* block, size_t required_size)
 {
     printf("\nSplit Block:\n");
-    size_t block_size = block->size;    // block size of the block with enough space and is not allocated
+    size_t block_size = GET_SIZE(block);    // block size of the block with enough space and is not allocated
 
     Header* new_block = (Header*)((char*)block + required_size);    // new block is assigned after the founded block in memory
-    set_header(new_block, block_size - required_size, 0);   // assign new block with remaining size and not allocated
+    set_header(new_block, block_size - required_size, block);   // assign new block with remaining size and not allocated
 
     show_header(new_block);
 
-    set_header(block, required_size, 1);
+    set_header(block, required_size | ALLOC_BIT, block->prev);
 
     show_header(block);
 
@@ -59,8 +80,31 @@ void split_block(Header* block, size_t required_size)
 
 void free(void* payload_ptr)
 {
-    Header* block = (void*)((char*)payload_ptr - HEADER_SIZE);
-    block->size_and_flag &= ~ALLOC_BIT;
+    Header* block = (void*)((char*)payload_ptr - HEADER_SIZE); // we get header address
+    block->size_and_flag &= ~ALLOC_BIT; // set allocation to 0
+    Header* merge_start = block;
+    size_t merge_size = GET_SIZE(block);
+
+    if (block->prev != NULL)
+    {
+        merge_start = block->prev;
+        if (IS_ALLOCATED(merge_start) == 0)
+        {
+            merge_size = GET_SIZE(merge_start) + GET_SIZE(block);
+        }
+    }
+
+    Header* next = next_block(block);
+    if (GET_SIZE(next) != 0 && !IS_ALLOCATED(next))
+    {
+        merge_size += GET_SIZE(next);
+    }
+
+    merge_start->size_and_flag = merge_size;
+
+    Header* block_after = next_block(merge_start);
+    block_after->prev = merge_start;
+
     printf("Alloc has been freed\n");
 }
 
@@ -81,7 +125,7 @@ void* alloc(size_t payload)
         split_block(free_block, total_block_size);
     } else
     {
-        set_header(free_block, total_block_size, 1);
+        set_header(free_block, total_block_size, free_block->prev);
     }
     return (void*)((char*)free_block + HEADER_SIZE);
 }
@@ -92,13 +136,15 @@ int main(int argc, char *argv[]) {
     heap_init(fake_heap, heap_size);
 
     void* one = alloc(9);
-    show_alloc(one);
-    free(one);
-    show_alloc(one);
-
     void* two = alloc(6);
-    show_alloc(two);
+    void* three = alloc(45);
 
+    show_heap();
+
+    free(one);
+    free(two);
+
+    show_heap();
 
     return 0;
 }
