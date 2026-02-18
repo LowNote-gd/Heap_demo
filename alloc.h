@@ -2,6 +2,8 @@
 #pragma once
 
 #include <stdio.h>
+#include <sys/mman.h>
+#include <stdlib.h>
 #include <stdbool.h>
 
 #define ALIGNMENT           8
@@ -48,7 +50,7 @@ static inline Header* next_block(Header* block)
 }
 
 void show_heap();
-void heap_init(void* heap, size_t size);
+void heap_init(size_t size);
 void split_block(Header* block, size_t alloc_size);
 void coalesce(Header* block);
 void free(void* payload_ptr);
