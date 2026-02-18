@@ -4,32 +4,35 @@
 #include <stdio.h>
 #include <stdbool.h>
 
-#define ALIGNMENT 8
-#define HEADER_SIZE 16
-#define MIN_BLOCK_SIZE 24
+#define ALIGNMENT           8
+#define HEADER_SIZE         16
+#define MIN_HEADER_SIZE     24
 
-#define ALLOC_BIT 0x1   // 1 bit
-#define GET_SIZE(block) ((block)->size_and_flag & ~0x7)             // gets the size of the block not including the last bit
-#define IS_ALLOCATED(block) ((block)->size_and_flag & ALLOC_BIT)    //
+#define ALLOC_BIT           0x1
+#define GET_SIZE(block)     ((block)->size_and_alloc & ~0x7)
+#define IS_ALLOCATED(block) ((block)->size_and_alloc & ALLOC_BIT)
 
-//Heap Block Structure
-struct header {
-    size_t size_and_flag;       // 8 bytes
-    void* prev;                 // 8 bytes
-}typedef Header;        // Header size is 16
-
-static inline void show_header(Header* block)
+typedef struct header Header;   // 16 bytes
+struct header
 {
-    printf("\n[Block Address: %p]\n", (void*)block);
-    printf("[Size: %lu]\n[Allocation: %lu]\n", GET_SIZE(block), IS_ALLOCATED(block));
-    printf("[Prev Address: %p]\n", (void*) block->prev);
+    size_t size_and_alloc;      // 8 bytes
+    Header* prev;               // 8 bytes
+};
+
+static inline void show_header(Header* h)
+{
+    printf("\n[Block Address: %p]\n"
+                 "[Size: %lu]\n"
+                 "[Allocation: %lu]\n"
+                 "[Prev Address: %p]\n",
+                 (void*)h, GET_SIZE(h), IS_ALLOCATED(h), (void*)h->prev);
 }
 
 //Set the Heap Block Values of size and allocation
-static inline void set_header(Header* block, size_t size, Header* prev)
+static inline void set_header(Header* h, size_t size_and_alloc, Header* prev)
 {
-    block->size_and_flag = size;
-    block->prev = prev;
+    h->size_and_alloc = size_and_alloc;
+    h->prev = prev;
 }
 
 //Aligns Heap Block 8 bytes     block_size = align(payload + header_size)
@@ -44,13 +47,11 @@ static inline Header* next_block(Header* block)
     return (Header*)((char*)block + GET_SIZE(block));
 }
 
-static inline Header* prev_block(Header* block)
-{
-    return (Header*)((char*)block - GET_SIZE(block));
-}
-
+void show_heap();
+void heap_init(void* heap, size_t size);
+void split_block(Header* block, size_t alloc_size);
+void coalesce(Header* block);
+void free(void* payload_ptr);
 void* alloc(size_t payload);
-Header* find_block(size_t required_size);
-void heap_init(void* heap, size_t heap_size);
-void split_block(Header* block, size_t required_size);
+Header* find_block(size_t alloc_size);
 int main(int, char**);
