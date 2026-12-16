@@ -1,5 +1,5 @@
 /* alloc.c */
-#include "alloc.h"
+#include "../alloc.h"
 
 Header* heap_start = NULL;          //placeholder for heap
 static size_t heap_size = 1024;     // total heap size
