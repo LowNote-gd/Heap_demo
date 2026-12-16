@@ -1,0 +1,11 @@
+# CLion workspace
+.idea/
+
+# Compiled object files
+*.o
+
+# Executables
+heap_demo
+
+# Other generated build files
+*.out
