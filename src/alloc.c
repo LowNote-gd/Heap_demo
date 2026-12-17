@@ -1,5 +1,8 @@
 /* alloc.c */
 #include "alloc.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/mman.h>
 
 /* Metadata chunk before payload ptr. (Must be hidden never return ptr to chunk)
  * Includes size, whether chunk is allocated, and ptr to the chunk before it.
