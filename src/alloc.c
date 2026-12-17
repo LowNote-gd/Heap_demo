@@ -1,5 +1,21 @@
 /* alloc.c */
-#include "../alloc.h"
+#include "alloc.h"
+
+/* Metadata chunk before payload ptr. (Must be hidden never return ptr to chunk)
+ * Includes size, whether chunk is allocated, and ptr to the chunk before it.
+ *
+ * Why use bitfields for size and allocated?
+ * Instead of adding an int or bool to keep track of allocation, and since the chunk has
+ * an 8-byte alignment, it is not using the last 3 bits. All we need is a 0 or 1 to know if allocated.
+ * If we used int or bool, struct size would grow from 16 bytes to 24 bytes.
+ */
+typedef struct header Header;   // 16 bytes
+struct header
+{
+    size_t size      : 63;      // 63 bits for the size
+    size_t allocated : 1;       // 1 bit for the flag.
+    Header* prev;               // 8 bytes
+};
 
 Header* heap_start = NULL;          //placeholder for heap
 static size_t heap_size = 1024;     // total heap size
