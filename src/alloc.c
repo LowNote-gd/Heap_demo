@@ -30,7 +30,44 @@ enum
 Header* heap_start = NULL;          //placeholder for heap
 static size_t heap_size = 1024;     // total heap size
 
-void heap_init(size_t size)
+/* Aligns the block size by 8-bytes | block_size = align(payload + header_size) */
+static size_t align(size_t size)
+{
+    return (size + (ALIGNMENT - 1)) & ~(ALIGNMENT - 1);
+}
+
+static void show_header(Header* h)
+{
+    printf("\n[Block Address: %p]\n"
+                 "[Size: %lu]\n"
+                 "[Allocation: %zu]\n"
+                 "[Prev Address: %p]\n",
+                 (void*)h, h->size, (size_t) h->allocated, (void*)h->prev);
+}
+
+/* Set the Heap Block Values of size and allocation */
+static void set_header(Header* h, size_t size, size_t allocated, Header* prev)
+{
+    h->size = size;
+    h->allocated = allocated;
+    h->prev = prev;
+}
+
+/* Gives the pointer to next heap block in memory.
+ *
+ * Why cast block to (char*) and back to (Header*)?
+ * Because of pointer arithmetic, block + 1 would move us by the sizeof(Header) which is 16.
+ * However, we would stay inside the same block and point to the payload. [Header(16)|Payload(8+)]
+ * Casting block into (char*) means we can move not by sizeof(Header) but byte-by-byte since char is 1 byte.
+ * Convert back into (Header*) so memory at that address can be interpreted as the next block's header.
+ */
+
+static Header* next_block(Header* block)
+{
+    return (Header*)((char*)block + block->size);
+}
+
+int heap_init(size_t size)
 {
     // Let OS choose address, size to allocate, can read and write, private, no file, no file descriptor
     void* memory = mmap(NULL,

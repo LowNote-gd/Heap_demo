@@ -3,7 +3,6 @@
 
 #include <stddef.h>
 
-void show_heap();
 /* Return false if mmap fails */
 int   heap_init(size_t size);
 /* Return payload ptr that was allocated */
