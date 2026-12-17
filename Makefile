@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -std=c2x -Wall -Wextra -pedantic-errors
+CFLAGS = -std=c2x -Wall -Wextra -pedantic-errors -Iinclude
 
 TARGET = heap_demo
 OBJECT = alloc.o
