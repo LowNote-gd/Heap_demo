@@ -16,6 +16,13 @@ struct header
     size_t allocated : 1;       // 1 bit for the flag.
     Header* prev;               // 8 bytes
 };
+/* Helps compute the header sizes */
+enum
+{
+    ALIGNMENT      = 8,
+    HEADER_SIZE    = sizeof(Header),
+    MIN_BLOCK_SIZE = HEADER_SIZE + ALIGNMENT,
+};
 
 Header* heap_start = NULL;          //placeholder for heap
 static size_t heap_size = 1024;     // total heap size
