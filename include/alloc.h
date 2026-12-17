@@ -4,10 +4,15 @@
 #include <stddef.h>
 
 void show_heap();
-void heap_init(size_t size);
-void split_block(Header* block, size_t alloc_size);
-void coalesce(Header* block);
-void free(void* payload_ptr);
-void* alloc(size_t payload);
-Header* find_block(size_t alloc_size);
-int main(int, char**);
+/* Return false if mmap fails */
+int   heap_init(size_t size);
+/* Return payload ptr that was allocated */
+void* heap_alloc(size_t size);
+/* Frees the block of allocated memory in heap */
+void  heap_free(void* ptr);
+/* Destroys the entire heap */
+void  heap_destroy(void);
+/* Prints out every heap block */
+void  heap_dump(void);
+/* True if heap is consistent for tests */
+int   heap_check(void);
