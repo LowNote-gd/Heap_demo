@@ -6,21 +6,6 @@
 #include <stdlib.h>
 #include <stdbool.h>
 
-#define ALIGNMENT           8
-#define HEADER_SIZE         16
-#define MIN_HEADER_SIZE     24
-
-#define ALLOC_BIT           0x1
-#define GET_SIZE(block)     ((block)->size_and_alloc & ~0x7)
-#define IS_ALLOCATED(block) ((block)->size_and_alloc & ALLOC_BIT)
-
-typedef struct header Header;   // 16 bytes
-struct header
-{
-    size_t size_and_alloc;      // 8 bytes
-    Header* prev;               // 8 bytes
-};
-
 static inline void show_header(Header* h)
 {
     printf("\n[Block Address: %p]\n"
