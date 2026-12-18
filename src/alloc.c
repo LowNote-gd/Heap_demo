@@ -16,8 +16,20 @@ typedef struct header   // 16 bytes
 {
     size_t size      : 63;      // 63 bits for the size
     size_t allocated : 1;       // 1 bit for the flag.
-    struct header* prev;               // 8 bytes
+    struct header* prev;        // 8 bytes
 } Header;
+/* Heap struct that tracks the size, start, and end of the heap
+ *
+ * Why use a struct instead of a global variable?
+ * Instead of using a global variable to point to the heap, which could possibly be changed.
+ * We can just have it as a struct with heap information and ability to have multiple heaps.
+ */
+struct Heap     // 24 bytes
+{
+    size_t  heap_size;
+    Header* heap_start;
+    Header* heap_sentinel;
+};
 /* Helps compute the header sizes */
 enum
 {
@@ -25,12 +37,45 @@ enum
     HEADER_SIZE    = sizeof(Header),
     MIN_BLOCK_SIZE = HEADER_SIZE + ALIGNMENT,
 };
+/* Global heap variable */
+static Header* global_heap = nullptr;
+/* The amounts of bytes in global heap */
+static size_t  heap_bytes  = 0;
 
-Header* heap_start = NULL;          //placeholder for heap
-static size_t heap_size = 1024;     // total heap size
+/* Return false if mmap fails */
+int   heap_init(size_t size);
+/* Return payload ptr that was allocated */
+void* heap_alloc(size_t size);
+/* Frees the block of allocated memory in heap */
+void  heap_free(void* ptr);
+/* Destroys the entire heap */
+void  heap_destroy(void);
+/* Prints out every heap block */
+void  heap_dump(void);
+/* True if heap is consistent for tests */
+int   heap_check(void);
+
+/* Assigns a block of memory from the heap */
+static void    set_header(Header* h, size_t size, size_t allocated, Header* prev);
+/* Keeps the block size 8-byte aligned */
+static size_t  align_block(size_t size);
+/* Gets the next block from current position in heap */
+static Header* next_block(Header* block);
+/* Find block in heap that has enough space for given size */
+static Header* find_block(size_t size);
+/* Splits heap from given block so that whatever comes after block is still unallocated */
+static void    split_block(Header* block, size_t alloc_size);
+/* Returns the payload pointer */
+static void*   to_payload(Header* block);
+/* Returns the header pointer */
+static Header* to_header(void* payload);
+/* Adds together the free unallocated blocks */
+static void coalesce(Header* block);
+/* Prints out the information of a header */
+static void show_header(Header* h);
 
 /* Aligns the block size by 8-bytes | block_size = align(payload + header_size) */
-static size_t align(size_t size)
+static size_t align_block(size_t size)
 {
     return (size + (ALIGNMENT - 1)) & ~(ALIGNMENT - 1);
 }
@@ -94,7 +139,7 @@ int heap_init(size_t size)
     show_header(sentinel_block);
 }
 
-void show_heap()
+void show_heap()    // heap_dump()
 {
     printf("\n========== HEAP DUMP ==========\n");
     Header* curr = heap_start;
@@ -118,7 +163,7 @@ void show_heap()
 
 }
 
-Header* find_block(size_t alloc_size)
+Header* find_block(size_t size)
 {
     if (heap_start == NULL)
     {
@@ -128,7 +173,7 @@ Header* find_block(size_t alloc_size)
     Header* curr = heap_start;                                          // curr is start of heap
     while (curr->size != 0)                                         // traverse heap until we hit sentinel block
     {
-        if (curr->size >= alloc_size && curr->allocated == 0)    // check if block has enough space and is not allocated
+        if (curr->size >= size && curr->allocated == 0)    // check if block has enough space and is not allocated
         {
             return curr;                                                // return the current block
         }
@@ -200,7 +245,7 @@ void free(void* payload_ptr)
 
 void* alloc(size_t payload)
 {
-    size_t total_block_size = align(payload + HEADER_SIZE);
+    size_t total_block_size = align_block(payload + HEADER_SIZE);
     Header* free_block = find_block(total_block_size);
 
     if (free_block == NULL)

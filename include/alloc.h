@@ -3,6 +3,8 @@
 
 #include <stddef.h>
 
+typedef struct heap Heap;
+
 /* Return false if mmap fails */
 int   heap_init(size_t size);
 /* Return payload ptr that was allocated */
