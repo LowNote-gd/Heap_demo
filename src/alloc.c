@@ -12,13 +12,12 @@
  * an 8-byte alignment, it is not using the last 3 bits. All we need is a 0 or 1 to know if allocated.
  * If we used int or bool, struct size would grow from 16 bytes to 24 bytes.
  */
-typedef struct header Header;   // 16 bytes
-struct header
+typedef struct header   // 16 bytes
 {
     size_t size      : 63;      // 63 bits for the size
     size_t allocated : 1;       // 1 bit for the flag.
-    Header* prev;               // 8 bytes
-};
+    struct header* prev;               // 8 bytes
+} Header;
 /* Helps compute the header sizes */
 enum
 {
@@ -39,7 +38,7 @@ static size_t align(size_t size)
 static void show_header(Header* h)
 {
     printf("\n[Block Address: %p]\n"
-                 "[Size: %lu]\n"
+                 "[Size: %zu]\n"
                  "[Allocation: %zu]\n"
                  "[Prev Address: %p]\n",
                  (void*)h, h->size, (size_t) h->allocated, (void*)h->prev);
@@ -99,21 +98,21 @@ void show_heap()
 {
     printf("\n========== HEAP DUMP ==========\n");
     Header* curr = heap_start;
-    while (GET_SIZE(curr) != 0)
+    while (curr->size != 0)
     {
         printf("\n[Alloc Address: %p]\n"
-                 "[Size: %lu]\n"
-                 "[Allocation: %lu]\n"
+                 "[Size: %zu]\n"
+                 "[Allocation: %zu]\n"
                  "[Prev Address: %p]\n",
-                 (void*)curr, GET_SIZE(curr), IS_ALLOCATED(curr), (void*)curr->prev);
+                 (void*)curr, curr->size, (size_t) curr->allocated, (void*)curr->prev);
 
         curr = next_block(curr);
     }
     printf("\n[Sentinel Address: %p]\n"
-                 "[Size: %lu]\n"
-                 "[Allocation: %lu]\n"
+                 "[Size: %zu]\n"
+                 "[Allocation: %zu]\n"
                  "[Prev Address: %p]\n",
-                 (void*)curr, GET_SIZE(curr), IS_ALLOCATED(curr), (void*)curr->prev);
+                 (void*)curr, curr->size, (size_t) curr->allocated, (void*)curr->prev);
 
     printf("================================\n\n");
 
@@ -127,9 +126,9 @@ Header* find_block(size_t alloc_size)
     }
 
     Header* curr = heap_start;                                          // curr is start of heap
-    while (GET_SIZE(curr) != 0)                                         // traverse heap until we hit sentinel block
+    while (curr->size != 0)                                         // traverse heap until we hit sentinel block
     {
-        if (GET_SIZE(curr) >= alloc_size && IS_ALLOCATED(curr) == 0)    // check if block has enough space and is not allocated
+        if (curr->size >= alloc_size && curr->allocated == 0)    // check if block has enough space and is not allocated
         {
             return curr;                                                // return the current block
         }
@@ -141,29 +140,29 @@ Header* find_block(size_t alloc_size)
 void split_block(Header* block, size_t alloc_size)
 {
     Header* new_block = (Header*)((char*)block + alloc_size);              // new block is assigned after the founded block in memory
-    set_header(new_block, GET_SIZE(block) - alloc_size, block);     // assign new block with remaining size and not allocated
+    set_header(new_block, block->size - alloc_size, block);     // assign new block with remaining size and not allocated
 
-    set_header(block, alloc_size | ALLOC_BIT, block->prev);
+    set_header(block, alloc_size, block->prev); // set to true
 }
 
 void coalesce(Header* block)
 {
     Header* merge_start = block;                                    // start at payload header
-    size_t merge_size = GET_SIZE(block);                            // size
+    size_t merge_size = block->size;                            // size
 
     if (block->prev != NULL && !IS_ALLOCATED(block->prev))
     {
         merge_start = block->prev;                                  // if prev block is free then start merging from that block
-        merge_size = GET_SIZE(merge_start) + GET_SIZE(block);       // eat the block in front
+        merge_size = merge_start->size + block->size;       // eat the block in front
     }
 
     Header* next_h = next_block(block);                             // get next block
-    if (GET_SIZE(next_h) != 0 && !IS_ALLOCATED(next_h))             // check if not sentinel and is free
+    if (next_h->size != 0 && !next_h->allocated)             // check if not sentinel and is free
     {
-        merge_size += GET_SIZE(next_h);                             // eat this block
+        merge_size += next_h->size;                             // eat this block
     }
 
-    merge_start->size_and_alloc = merge_size;                       // set the size of merge block consuming the free blocks
+    merge_start->size = merge_size;                       // set the size of merge block consuming the free blocks
 
     Header* block_after = next_block(merge_start);                  // fix block prev pointer to correct block
     block_after->prev = merge_start;
@@ -175,17 +174,17 @@ void free(void* payload_ptr)
     if (payload_ptr == NULL) return;
 
     Header* block = (Header*)((char*)payload_ptr - HEADER_SIZE);    // we get header address
-    block->size_and_alloc &= ~ALLOC_BIT;                            // set allocation to 0
+    block->allocated = 0;                            // set allocation to 0
 
     bool need_coalesce = false;                                     // check if we need to coalesce
 
-    if (block->prev != NULL && !IS_ALLOCATED(block->prev))          // check prev block
+    if (block->prev != NULL && !block->prev->allocated)          // check prev block
     {
         need_coalesce = true;                                       // set coalesce to true and run coalesce
     } else
     {
         Header* next = next_block(block);                           // check if next block needs coalesce
-        if (GET_SIZE(next) != 0 && !IS_ALLOCATED(next))
+        if (next->size != 0 && !next->allocated)
         {
             need_coalesce = true;                                   // if true then run coalesce o/w no coalescing needed
         }
@@ -209,12 +208,12 @@ void* alloc(size_t payload)
         fprintf(stderr, "NO MORE MEMORY\n");
         return NULL;
     }
-    if ((GET_SIZE(free_block) - total_block_size) >= MIN_HEADER_SIZE)
+    if ((free_block->size - total_block_size) >= MIN_BLOCK_SIZE)
     {
         split_block(free_block, total_block_size);
     } else
     {
-        set_header(free_block, total_block_size | ALLOC_BIT, free_block->prev);
+        set_header(free_block, total_block_size, free_block->prev); // set to true
     }
     return (void*)((char*)free_block + HEADER_SIZE);
 }
