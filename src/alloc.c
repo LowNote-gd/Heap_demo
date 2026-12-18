@@ -37,13 +37,9 @@ enum
     HEADER_SIZE    = sizeof(Header),
     MIN_BLOCK_SIZE = HEADER_SIZE + ALIGNMENT,
 };
-/* Global heap variable */
-static Header* global_heap = nullptr;
-/* The amounts of bytes in global heap */
-static size_t  heap_bytes  = 0;
 
 /* Return false if mmap fails */
-int   heap_init(size_t size);
+Heap*   heap_create(size_t size);
 /* Return payload ptr that was allocated */
 void* heap_alloc(size_t size);
 /* Frees the block of allocated memory in heap */
@@ -111,7 +107,7 @@ static Header* next_block(Header* block)
     return (Header*)((char*)block + block->size);
 }
 
-int heap_init(size_t size)
+int heap_create(size_t size)
 {
     // Let OS choose address, size to allocate, can read and write, private, no file, no file descriptor
     void* memory = mmap(NULL,
@@ -270,7 +266,7 @@ void heap_destroy()
 
 int main(int argc, char *argv[]) {
 
-    heap_init(heap_size);
+    heap_create(heap_size);
 
     void* one = alloc(1);
     void* two = alloc(9);

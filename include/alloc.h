@@ -6,7 +6,7 @@
 typedef struct heap Heap;
 
 /* Return false if mmap fails */
-int   heap_init(size_t size);
+Heap*   heap_create(size_t size);
 /* Return payload ptr that was allocated */
 void* heap_alloc(size_t size);
 /* Frees the block of allocated memory in heap */
