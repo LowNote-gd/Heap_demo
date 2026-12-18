@@ -24,7 +24,7 @@ typedef struct header   // 16 bytes
  * Instead of using a global variable to point to the heap, which could possibly be changed.
  * We can just have it as a struct with heap information and ability to have multiple heaps.
  */
-struct Heap     // 24 bytes
+struct heap    // 24 bytes
 {
     size_t  heap_size;
     Header* heap_start;
@@ -33,13 +33,16 @@ struct Heap     // 24 bytes
 /* Helps compute the header sizes */
 enum
 {
+    UNALLOCATED    = 0,
+    ALLOCATED      = 1,
     ALIGNMENT      = 8,
+    HEAP_META      = sizeof(Heap),
     HEADER_SIZE    = sizeof(Header),
     MIN_BLOCK_SIZE = HEADER_SIZE + ALIGNMENT,
 };
 
-/* Return false if mmap fails */
-Heap*   heap_create(size_t size);
+/* Return newly created heap */
+Heap* heap_create(size_t size);
 /* Return payload ptr that was allocated */
 void* heap_alloc(size_t size);
 /* Frees the block of allocated memory in heap */
@@ -54,7 +57,7 @@ int   heap_check(void);
 /* Assigns a block of memory from the heap */
 static void    set_header(Header* h, size_t size, size_t allocated, Header* prev);
 /* Keeps the block size 8-byte aligned */
-static size_t  align_block(size_t size);
+static size_t  align(size_t size);
 /* Gets the next block from current position in heap */
 static Header* next_block(Header* block);
 /* Find block in heap that has enough space for given size */
@@ -70,8 +73,43 @@ static void coalesce(Header* block);
 /* Prints out the information of a header */
 static void show_header(Header* h);
 
+Heap* heap_create(size_t size)
+{
+    // size is too small for heap struct, first block, and sentinel block
+    if (size < (HEAP_META + MIN_BLOCK_SIZE + HEADER_SIZE)) { return nullptr; }
+    // makes sure size is 8-byte aligned
+    size = align(size);
+
+    // Let OS choose address, size to allocate, can read and write, private, no file, no file descriptor
+    void* memory = mmap(NULL,
+                        size,
+                        PROT_READ | PROT_WRITE,
+                        MAP_PRIVATE | MAP_ANONYMOUS,
+                        -1, 0);
+    // exit program if mmap failed
+    if (memory == MAP_FAILED)
+    {
+        perror("mmap failed");
+        exit(1);
+    }
+    // assign allocated memory space to heap struct
+    Heap* h = (Heap*) memory;
+    h->heap_size = size;
+    // make sure first block memory starts after heap struct
+    h->heap_start = (Header*)((char*) memory + HEAP_META);
+    // make sure sentinel block memory is at the end of heap with enough space for header
+    h->heap_sentinel = (Header*)((char*) memory + size - HEADER_SIZE);
+    // get the difference of bytes between the start and sentinel blocks (which is the size of start)
+    size_t start_size = (size_t)((char*)h->heap_sentinel - (char*)h->heap_start);
+    // set up the regions of free space and where it ends
+    set_header(h->heap_start, start_size, UNALLOCATED, nullptr);
+    set_header(h->heap_sentinel, 0, ALLOCATED, nullptr);
+
+    return h;
+}
+
 /* Aligns the block size by 8-bytes | block_size = align(payload + header_size) */
-static size_t align_block(size_t size)
+static size_t align(size_t size)
 {
     return (size + (ALIGNMENT - 1)) & ~(ALIGNMENT - 1);
 }
@@ -109,18 +147,7 @@ static Header* next_block(Header* block)
 
 int heap_create(size_t size)
 {
-    // Let OS choose address, size to allocate, can read and write, private, no file, no file descriptor
-    void* memory = mmap(NULL,
-                        size,
-                        PROT_READ | PROT_WRITE,
-                        MAP_PRIVATE | MAP_ANONYMOUS,
-                        -1, 0);
 
-    if (memory == MAP_FAILED)
-    {
-        perror("mmap failed");
-        exit(1);
-    }
 
     heap_start = (Header*)memory;                                           // assign global heap_block to the start of the heap
     size_t size_of_heap = size - HEADER_SIZE;                               // aligning the space but taking account for sentinel header
@@ -241,7 +268,7 @@ void free(void* payload_ptr)
 
 void* alloc(size_t payload)
 {
-    size_t total_block_size = align_block(payload + HEADER_SIZE);
+    size_t total_block_size = align(payload + HEADER_SIZE);
     Header* free_block = find_block(total_block_size);
 
     if (free_block == NULL)
