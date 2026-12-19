@@ -44,15 +44,15 @@ enum
 /* Return newly created heap */
 Heap* heap_create(size_t size);
 /* Return payload ptr that was allocated */
-void* heap_alloc(size_t size);
+void* heap_alloc(Heap* h, size_t size);
 /* Frees the block of allocated memory in heap */
-void  heap_free(void* ptr);
+void  heap_free(Heap* h, void* ptr);
 /* Destroys the entire heap */
-void  heap_destroy(void);
+void  heap_destroy(Heap* h);
 /* Prints out every heap block */
-void  heap_dump(void);
+void  heap_dump(Heap* h);
 /* True if heap is consistent for tests */
-int   heap_check(void);
+int   heap_check(Heap* h);
 
 /* Assigns a block of memory from the heap */
 static void    set_header(Header* h, size_t size, size_t allocated, Header* prev);
@@ -61,7 +61,7 @@ static size_t  align(size_t size);
 /* Gets the next block from current position in heap */
 static Header* next_block(Header* block);
 /* Find block in heap that has enough space for given size */
-static Header* find_block(size_t size);
+static Header* find_block(Heap* h, size_t size);
 /* Splits heap from given block so that whatever comes after block is still unallocated */
 static void    split_block(Header* block, size_t alloc_size);
 /* Returns the payload pointer */
@@ -101,11 +101,31 @@ Heap* heap_create(size_t size)
     h->heap_sentinel = (Header*)((char*) memory + size - HEADER_SIZE);
     // get the difference of bytes between the start and sentinel blocks (which is the size of start)
     size_t start_size = (size_t)((char*)h->heap_sentinel - (char*)h->heap_start);
+    size_t sentinel_size = 0;
     // set up the regions of free space and where it ends
     set_header(h->heap_start, start_size, UNALLOCATED, nullptr);
-    set_header(h->heap_sentinel, 0, ALLOCATED, nullptr);
+    set_header(h->heap_sentinel, sentinel_size, ALLOCATED, nullptr);    // come back to decide whether it points to heap_start
 
     return h;
+}
+
+void* heap_alloc(Heap* h, size_t size) {
+    // checks if heap is created and size is within range of heap size
+    if (h == nullptr || (size < 1 || size > h->heap_size)) { return nullptr; }
+    // clarifies that allocated size includes the header and payload size
+    // make sure it is 8-byte aligned
+    size_t block_size = align(size + HEADER_SIZE);
+    // find unallocated block in heap
+    Header* free_block = find_block(h, block_size);
+    // checks if an unallocated block in heap is found
+    if (free_block == nullptr) { return nullptr; }
+    // assigns values to block in heap
+    set_header(free_block, block_size, ALLOCATED, free_block->prev);
+    // get the payload ptr of recent assigned block
+    // we don't want the user to have a ptr of header struct metadata (they can manipulate the data)
+    void* payload_ptr = to_payload(free_block);
+
+    return payload_ptr;
 }
 
 /* Aligns the block size by 8-bytes | block_size = align(payload + header_size) */
