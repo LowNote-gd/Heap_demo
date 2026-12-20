@@ -128,6 +128,28 @@ void* heap_alloc(Heap* h, size_t size) {
     return payload_ptr;
 }
 
+void heap_free(Heap* h, void* ptr) {
+    // check if heap or ptr is null
+    if (h == nullptr || ptr == nullptr) { return; }
+    // check if ptr is within heap memory
+    if ((char*) ptr < (char*) h->heap_start || (char*) ptr > (char*) h->heap_sentinel) { return; }
+    // find the given ptr and check if it's a valid payload ptr in heap
+    // by traversing through heap
+    Header* curr = h->heap_start;
+    Header* end  = h->heap_sentinel;
+
+    while (curr != end)
+    {
+        void* payload_ptr = to_payload(curr);
+        // free up block
+        if (payload_ptr == ptr) {
+            curr->allocated = 0;
+        }
+        // go to next block is ptr was not found
+        curr = next_block(curr);
+    }
+}
+
 /* Aligns the block size by 8-bytes | block_size = align(payload + header_size) */
 static size_t align(size_t size)
 {
