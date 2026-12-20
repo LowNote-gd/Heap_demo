@@ -243,7 +243,7 @@ static Header* find_block(Heap* h, size_t size)
     return nullptr;
 }
 
-void split_block(Header* block, size_t size)
+static void split_block(Header* block, size_t size)
 {
     // Makes sure we assign next blocks prev to new block
     Header* next = next_block(block);
@@ -256,6 +256,16 @@ void split_block(Header* block, size_t size)
     next->prev = new_block;
 
     set_header(block, size, ALLOCATED, block->prev);
+}
+
+static void* to_payload(Header* block)
+{
+    return (char*) block + HEADER_SIZE;
+}
+
+static Header* to_header(void* payload)
+{
+    return (Header*)((char*) payload - HEADER_SIZE);
 }
 
 void coalesce(Header* block)
