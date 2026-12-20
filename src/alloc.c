@@ -219,23 +219,28 @@ static Header* next_block(Header* block)
     return (Header*)((char*)block + block->size);
 }
 
-Header* find_block(size_t size)
+static Header* find_block(Heap* h, size_t size)
 {
-    if (heap_start == NULL)
+    if (h == nullptr)
     {
-        return NULL;                                                    //ERROR MESSAGE NO HEAP INIT
+        return nullptr;
     }
 
-    Header* curr = heap_start;                                          // curr is start of heap
-    while (curr->size != 0)                                         // traverse heap until we hit sentinel block
+    Header* curr = h->heap_start;
+    Header* end  = h->heap_sentinel;
+
+    while (curr != end)
     {
-        if (curr->size >= size && curr->allocated == 0)    // check if block has enough space and is not allocated
+        // check if block is unallocated and enough space
+        if (curr->allocated == 0 && curr->size >= size)
         {
-            return curr;                                                // return the current block
+            return curr;
         }
-        curr = next_block(curr);                                        // go to the next block
+        // go to next block
+        curr = next_block(curr);
     }
-    return NULL;                                                        //REACHED SENTINEL BLOCK
+    // block that is unallocated and enough space not found
+    return nullptr;
 }
 
 void split_block(Header* block, size_t alloc_size)
