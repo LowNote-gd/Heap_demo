@@ -128,7 +128,8 @@ void* heap_alloc(Heap* h, size_t size) {
     return payload_ptr;
 }
 
-void heap_free(Heap* h, void* ptr) {
+void heap_free(Heap* h, void* ptr)
+{
     // check if heap or ptr is null
     if (h == nullptr || ptr == nullptr) { return; }
     // check if ptr is within heap memory
@@ -142,12 +143,24 @@ void heap_free(Heap* h, void* ptr) {
     {
         void* payload_ptr = to_payload(curr);
         // free up block
-        if (payload_ptr == ptr) {
+        if (payload_ptr == ptr)
+        {
             curr->allocated = 0;
         }
         // go to next block is ptr was not found
         curr = next_block(curr);
     }
+}
+
+void heap_destroy(Heap* h)
+{
+    if (h == nullptr) { return; }
+    if (munmap(h, h->heap_size) == -1)
+    {
+        perror("munmap failed.");
+        return;
+    }
+    h = nullptr;
 }
 
 /* Aligns the block size by 8-bytes | block_size = align(payload + header_size) */
