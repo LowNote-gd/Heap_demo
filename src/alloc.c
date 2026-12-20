@@ -166,22 +166,21 @@ void heap_destroy(Heap* h)
     h = nullptr;
 }
 
-
 void heap_dump(Heap* h) {
     if (h == nullptr) { return; }
+
+    printf("\n========== HEAP DUMP ==========\n");
 
     Header* curr = h->heap_start;
     Header* end  = h->heap_sentinel;
     // prints every block in heap until it reaches sentinel
-    while (curr != end) {
+    while (curr != end)
+    {
         print_block(curr);
         curr = next_block(curr);
     }
-}
-/* Aligns the block size by 8-bytes | block_size = align(payload + header_size) */
-static size_t align(size_t size)
-{
-    return (size + (ALIGNMENT - 1)) & ~(ALIGNMENT - 1);
+
+    printf("================================\n\n");
 }
 
 static void print_block(Header* h)
@@ -201,6 +200,12 @@ static void set_header(Header* h, size_t size, size_t allocated, Header* prev)
     h->prev = prev;
 }
 
+/* Aligns the block size by 8-bytes | block_size = align(payload + header_size) */
+static size_t align(size_t size)
+{
+    return (size + (ALIGNMENT - 1)) & ~(ALIGNMENT - 1);
+}
+
 /* Gives the pointer to next heap block in memory.
  *
  * Why cast block to (char*) and back to (Header*)?
@@ -209,51 +214,9 @@ static void set_header(Header* h, size_t size, size_t allocated, Header* prev)
  * Casting block into (char*) means we can move not by sizeof(Header) but byte-by-byte since char is 1 byte.
  * Convert back into (Header*) so memory at that address can be interpreted as the next block's header.
  */
-
 static Header* next_block(Header* block)
 {
     return (Header*)((char*)block + block->size);
-}
-
-int heap_create(size_t size)
-{
-
-
-    heap_start = (Header*)memory;                                           // assign global heap_block to the start of the heap
-    size_t size_of_heap = size - HEADER_SIZE;                               // aligning the space but taking account for sentinel header
-    set_header(heap_start, size_of_heap, NULL);                      // set header
-
-    print_block(heap_start);
-
-    Header* sentinel_block = next_block(heap_start);                        // create sentinel/terminal block
-    size_t sentinel_size = 0;
-    set_header(sentinel_block, sentinel_size | ALLOC_BIT, NULL);     // set conditions of sentinel block
-
-    print_block(sentinel_block);
-}
-
-void show_heap()    // heap_dump()
-{
-    printf("\n========== HEAP DUMP ==========\n");
-    Header* curr = heap_start;
-    while (curr->size != 0)
-    {
-        printf("\n[Alloc Address: %p]\n"
-                 "[Size: %zu]\n"
-                 "[Allocation: %zu]\n"
-                 "[Prev Address: %p]\n",
-                 (void*)curr, curr->size, (size_t) curr->allocated, (void*)curr->prev);
-
-        curr = next_block(curr);
-    }
-    printf("\n[Sentinel Address: %p]\n"
-                 "[Size: %zu]\n"
-                 "[Allocation: %zu]\n"
-                 "[Prev Address: %p]\n",
-                 (void*)curr, curr->size, (size_t) curr->allocated, (void*)curr->prev);
-
-    printf("================================\n\n");
-
 }
 
 Header* find_block(size_t size)
