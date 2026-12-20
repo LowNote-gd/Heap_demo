@@ -243,12 +243,19 @@ static Header* find_block(Heap* h, size_t size)
     return nullptr;
 }
 
-void split_block(Header* block, size_t alloc_size)
+void split_block(Header* block, size_t size)
 {
-    Header* new_block = (Header*)((char*)block + alloc_size);              // new block is assigned after the founded block in memory
-    set_header(new_block, block->size - alloc_size, block);     // assign new block with remaining size and not allocated
+    // Makes sure we assign next blocks prev to new block
+    Header* next = next_block(block);
+    // new block is assigned after the founded block in memory
+    Header* new_block = (Header*)((char*)block + size);
+    size_t  new_size  = block->size - size;
+    // assign new block with remaining size and not allocated
+    set_header(new_block, new_size, UNALLOCATED, block);
 
-    set_header(block, alloc_size, block->prev); // set to true
+    next->prev = new_block;
+
+    set_header(block, size, ALLOCATED, block->prev);
 }
 
 void coalesce(Header* block)
