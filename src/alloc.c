@@ -71,7 +71,7 @@ static Header* to_header(void* payload);
 /* Adds together the free unallocated blocks */
 static void coalesce(Header* block);
 /* Prints out the information of a header */
-static void show_header(Header* h);
+static void print_block(Header* h);
 
 Heap* heap_create(size_t size)
 {
@@ -154,22 +154,37 @@ void heap_free(Heap* h, void* ptr)
 
 void heap_destroy(Heap* h)
 {
+    // checks if heap is null
     if (h == nullptr) { return; }
+    // releases mapped memory and checks if failed
     if (munmap(h, h->heap_size) == -1)
     {
         perror("munmap failed.");
         return;
     }
+    // assign h to nullptr so it's not dangling
     h = nullptr;
 }
 
+
+void heap_dump(Heap* h) {
+    if (h == nullptr) { return; }
+
+    Header* curr = h->heap_start;
+    Header* end  = h->heap_sentinel;
+    // prints every block in heap until it reaches sentinel
+    while (curr != end) {
+        print_block(curr);
+        curr = next_block(curr);
+    }
+}
 /* Aligns the block size by 8-bytes | block_size = align(payload + header_size) */
 static size_t align(size_t size)
 {
     return (size + (ALIGNMENT - 1)) & ~(ALIGNMENT - 1);
 }
 
-static void show_header(Header* h)
+static void print_block(Header* h)
 {
     printf("\n[Block Address: %p]\n"
                  "[Size: %zu]\n"
@@ -208,13 +223,13 @@ int heap_create(size_t size)
     size_t size_of_heap = size - HEADER_SIZE;                               // aligning the space but taking account for sentinel header
     set_header(heap_start, size_of_heap, NULL);                      // set header
 
-    show_header(heap_start);
+    print_block(heap_start);
 
     Header* sentinel_block = next_block(heap_start);                        // create sentinel/terminal block
     size_t sentinel_size = 0;
     set_header(sentinel_block, sentinel_size | ALLOC_BIT, NULL);     // set conditions of sentinel block
 
-    show_header(sentinel_block);
+    print_block(sentinel_block);
 }
 
 void show_heap()    // heap_dump()
